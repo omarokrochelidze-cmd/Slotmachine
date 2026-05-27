@@ -1,0 +1,660 @@
+/* ============================================================
+   Top&Tanj Slot — Stylesheet
+   Responsive: Desktop (1100px) + Mobile (≤600px)
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@400;600;700&display=swap');
+
+/* ── Reset ── */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Cinzel', serif;
+  background: #0a0500;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+/* ════════════════════════════════
+   GAME WRAPPER (desktop frame)
+   ════════════════════════════════ */
+.game-wrapper {
+  position: relative;
+  width: 1100px;
+  max-width: 100vw;
+  height: 700px;
+  overflow: hidden;
+  border-radius: 8px;
+  box-shadow:
+    0 0 0 5px #8b6914,
+    0 0 0 7px #f5d67b,
+    0 0 0 9px #8b6914,
+    0 0 40px rgba(201,162,39,0.6);
+}
+
+/* Background image (set via JS) */
+.bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+}
+
+/* Main content layer — pointer-events:none so the bg doesn't eat clicks */
+.content {
+  position: relative;
+  z-index: 5;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 14px;
+  pointer-events: none; /* children opt back in individually */
+}
+
+/* Center column holding reels + controls */
+.center-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 470px;
+  pointer-events: auto;
+}
+
+/* ════════════════════════════════
+   REEL CONTAINER
+   ════════════════════════════════ */
+.reel-container {
+  background: rgba(0,0,0,0.80);
+  border: 3px solid #c9a227;
+  padding: 7px;
+  position: relative;
+  box-shadow:
+    0 0 25px rgba(201,162,39,0.4),
+    inset 0 0 20px rgba(0,0,0,0.6),
+    0 0 0 1px #8b6914;
+}
+
+.reels { display: flex; gap: 5px; }
+
+/* Single reel column */
+.reel {
+  width: 138px;
+  height: 360px;
+  overflow: hidden;
+  border: 1px solid rgba(201,162,39,0.3);
+  background: rgba(5,2,0,0.7);
+  position: relative;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+/* Tension state (R2 when 2 scatters already landed) */
+.reel.tension {
+  border-color: #ff4466;
+  animation: tensionBorder 0.45s ease-in-out infinite alternate;
+}
+@keyframes tensionBorder {
+  from { box-shadow: 0 0 0 2px #ff4466, 0 0 10px rgba(255,68,102,0.4); }
+  to   { box-shadow: 0 0 0 3px #ff8888, 0 0 28px rgba(255,68,102,0.85); }
+}
+
+/* Scrolling strip inside each reel */
+.reel-strip {
+  display: flex;
+  flex-direction: column;
+  will-change: transform;
+}
+
+/* Single symbol cell */
+.symbol {
+  width: 138px;
+  height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 3px;
+  position: relative;
+}
+.symbol img { width: 100%; height: 100%; object-fit: contain; }
+
+/* Scatter symbols glow and badge */
+.symbol.is-scatter img {
+  animation: scGlow 1s ease-in-out infinite alternate;
+}
+@keyframes scGlow {
+  from { filter: drop-shadow(0 0 6px rgba(255,50,100,0.7)); }
+  to   { filter: drop-shadow(0 0 14px rgba(255,80,120,1)) drop-shadow(0 0 26px rgba(255,50,100,0.8)); }
+}
+.symbol.is-scatter::after {
+  content: '✦ SCATTER ✦';
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 7px;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(180,0,40,0.9);
+  padding: 2px 5px;
+  border-radius: 2px;
+  border: 1px solid #ff4466;
+  white-space: nowrap;
+}
+
+/* Winning symbols flash gold */
+.symbol.winning-sym img {
+  animation: winSymPulse 0.5s ease-in-out infinite alternate;
+}
+@keyframes winSymPulse {
+  from { filter: brightness(1); }
+  to   { filter: brightness(1.45) drop-shadow(0 0 10px rgba(255,215,0,0.9)); }
+}
+
+/* Horizontal center-row highlight lines */
+.reel-overlay {
+  position: absolute;
+  top: 50%;
+  left: 0; right: 0;
+  height: 120px;
+  transform: translateY(-50%);
+  border-top:    2px solid rgba(201,162,39,0.4);
+  border-bottom: 2px solid rgba(201,162,39,0.4);
+  pointer-events: none;
+}
+
+/* Scatter landed indicator (top of reel) */
+.scatter-indicator {
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 9px;
+  font-weight: 700;
+  color: #ff4466;
+  text-shadow: 0 0 8px #ff0033;
+  opacity: 0;
+  transition: opacity 0.3s;
+  white-space: nowrap;
+  z-index: 5;
+}
+.scatter-indicator.active {
+  opacity: 1;
+  animation: scPulse 0.65s ease-in-out infinite alternate;
+}
+@keyframes scPulse {
+  from { text-shadow: 0 0 6px #ff0033; }
+  to   { text-shadow: 0 0 18px #ff4466; }
+}
+
+/* Win flash overlay over the whole reel box */
+.win-flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+.win-flash.active {
+  opacity: 1;
+  animation: wPulse 0.6s ease-in-out infinite alternate;
+  background: rgba(255,215,0,0.1);
+  box-shadow: inset 0 0 40px rgba(255,215,0,0.3);
+}
+@keyframes wPulse { from { opacity: 0.3; } to { opacity: 1; } }
+
+/* ════════════════════════════════
+   WIN TEXT AREA
+   ════════════════════════════════ */
+.win-display {
+  text-align: center;
+  min-height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.win-text {
+  font-family: 'Cinzel Decorative', serif;
+  font-size: 17px;
+  font-weight: 700;
+  color: #f5d67b;
+  text-shadow: 0 0 15px rgba(255,215,0,0.8);
+  opacity: 0;
+  transform: scale(0.8);
+  transition: all 0.3s;
+  letter-spacing: 2px;
+}
+.win-text.visible { opacity: 1; transform: scale(1); }
+
+.bonus-text {
+  font-family: 'Cinzel Decorative', serif;
+  font-size: 12px;
+  color: #ff4466;
+  opacity: 0;
+  transition: all 0.3s;
+}
+.bonus-text.visible {
+  opacity: 1;
+  animation: bPulse 0.8s ease-in-out infinite alternate;
+}
+@keyframes bPulse {
+  from { text-shadow: 0 0 10px rgba(255,68,102,0.5); }
+  to   { text-shadow: 0 0 30px rgba(255,68,102,1); }
+}
+
+/* Winning lines description */
+.lines-won {
+  font-size: 9.5px;
+  color: #c9a227;
+  text-align: center;
+  min-height: 13px;
+  letter-spacing: 0.5px;
+}
+
+/* ════════════════════════════════
+   INFO BOXES  (Bet / Win / Balance)
+   ════════════════════════════════ */
+.controls { display: flex; align-items: center; gap: 6px; width: 100%; }
+.info-panel { display: flex; gap: 5px; flex: 1; }
+
+.info-box {
+  background: rgba(0,0,0,0.82);
+  border: 1px solid #8b6914;
+  padding: 4px 6px;
+  text-align: center;
+  flex: 1;
+  border-radius: 2px;
+}
+.info-label {
+  font-size: 7.5px;
+  color: #c9a227;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.info-value {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f5d67b;
+  font-variant-numeric: tabular-nums;
+}
+/* Counting-up animation on win display */
+.info-value.counting {
+  animation: cPulse 0.35s ease-in-out infinite alternate;
+}
+@keyframes cPulse {
+  from { color: #f5d67b; }
+  to   { color: #fff; text-shadow: 0 0 10px rgba(255,255,100,0.9); }
+}
+
+/* ════════════════════════════════
+   BUTTONS
+   ════════════════════════════════ */
+.btn {
+  padding: 6px 9px;
+  border: none;
+  cursor: pointer;
+  font-family: 'Cinzel', serif;
+  font-weight: 700;
+  font-size: 9.5px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  border-radius: 3px;
+  transition: all 0.15s;
+}
+.btn:active  { transform: scale(0.95); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+/* Gold gradient (BET-, BET+, MAX BET) */
+.btn-gold {
+  background: linear-gradient(180deg, #f5d67b 0%, #c9a227 50%, #8b6914 100%);
+  color: #1a0d00;
+  border: 1px solid #f5d67b;
+  min-width: 60px;
+}
+.btn-gold:hover:not(:disabled) {
+  background: linear-gradient(180deg, #fff0a0 0%, #f5d67b 50%, #c9a227 100%);
+}
+
+/* Blue (SPIN) */
+.btn-spin {
+  background: linear-gradient(180deg, #4fc3f7 0%, #0288d1 50%, #01579b 100%);
+  color: white;
+  border: 1px solid #4fc3f7;
+  box-shadow: 0 3px 15px rgba(2,136,209,0.5);
+  font-size: 13px;
+  padding: 10px 18px;
+  min-width: 82px;
+}
+.btn-spin:hover:not(:disabled) {
+  background: linear-gradient(180deg, #81d4fa 0%, #4fc3f7 50%, #0288d1 100%);
+}
+/* Orange-red while spinning (shows STOP label) */
+.btn-spin.spinning {
+  background: linear-gradient(180deg, #ffd54f 0%, #ff8f00 50%, #e65100 100%);
+  border-color: #ffd54f;
+  color: #fff;
+}
+
+/* Red (AUTO) */
+.btn-danger {
+  background: linear-gradient(180deg, #ef9a9a 0%, #e53935 50%, #b71c1c 100%);
+  color: white;
+  border: 1px solid #ef9a9a;
+}
+
+.btn-small { padding: 5px 8px; font-size: 8.5px; min-width: 52px; }
+
+/* ════════════════════════════════
+   AUTO SPIN DROPDOWN
+   ════════════════════════════════ */
+.auto-opt {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  background: linear-gradient(180deg, #ef9a9a 0%, #e53935 50%, #b71c1c 100%) !important;
+  color: #fff !important;
+  border: 1px solid rgba(255,150,150,0.5) !important;
+  border-radius: 3px;
+  font-family: 'Cinzel', serif;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.15s;
+  text-transform: uppercase;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+}
+.auto-opt:hover {
+  background: linear-gradient(180deg, #ffb3b3 0%, #ef5350 50%, #c62828 100%) !important;
+  box-shadow: 0 2px 12px rgba(229,57,53,0.6);
+  transform: scale(1.04);
+}
+.auto-opt:active { transform: scale(0.96); }
+
+/* ════════════════════════════════
+   RIGHT SIDE PANEL
+   ════════════════════════════════ */
+.right-panel {
+  position: absolute;
+  right: 16px;
+  bottom: 80px;
+  width: 145px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  z-index: 10;
+}
+.right-info-box {
+  background: rgba(0,0,0,0.85);
+  border: 1px solid #8b6914;
+  padding: 5px 8px;
+  text-align: center;
+  border-radius: 2px;
+  width: 100%;
+}
+.right-info-box .info-label { font-size: 8px; margin-bottom: 2px; }
+.right-info-box .info-value { font-size: 14px; }
+
+/* Free spins counter badge */
+.freespins-badge {
+  background: linear-gradient(135deg, #ff4466, #cc1133);
+  color: white;
+  border: 2px solid #ff6688;
+  padding: 5px 10px;
+  text-align: center;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  display: none;
+  animation: bPulse 0.8s ease-in-out infinite alternate;
+  box-shadow: 0 0 15px rgba(255,68,102,0.5);
+  width: 100%;
+}
+.freespins-badge.active { display: block; }
+
+/* Paytable + Sound buttons (right panel) */
+.paytable-btn {
+  background: rgba(0,0,0,0.78);
+  border: 1px solid #8b6914;
+  color: #c9a227;
+  padding: 5px 8px;
+  cursor: pointer;
+  font-family: 'Cinzel', serif;
+  font-size: 9px;
+  border-radius: 2px;
+  text-align: center;
+  letter-spacing: 1px;
+  transition: all 0.2s;
+  width: 100%;
+}
+.paytable-btn:hover { background: rgba(201,162,39,0.2); }
+
+/* ════════════════════════════════
+   MODALS  (Bonus Intro / Summary / Paytable)
+   ════════════════════════════════ */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.88);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+}
+.modal-overlay.open { display: flex; }
+
+.modal {
+  background: linear-gradient(135deg, #1a0d00, #2a1500);
+  border: 3px solid #c9a227;
+  border-radius: 8px;
+  padding: 28px 32px;
+  max-width: 480px;
+  width: 90%;
+  box-shadow: 0 0 60px rgba(201,162,39,0.5);
+  text-align: center;
+}
+.modal h2 {
+  font-family: 'Cinzel Decorative', serif;
+  color: #f5d67b;
+  margin-bottom: 14px;
+  font-size: 20px;
+}
+.modal p {
+  color: #e0c07a;
+  font-size: 13px;
+  line-height: 1.7;
+  margin-bottom: 14px;
+}
+.modal .hl { color: #ff4466; font-weight: 700; font-size: 15px; }
+
+/* Modal buttons */
+.modal-btn {
+  display: inline-block;
+  margin: 5px;
+  padding: 10px 28px;
+  cursor: pointer;
+  font-family: 'Cinzel', serif;
+  font-weight: 700;
+  font-size: 13px;
+  border-radius: 4px;
+  border: none;
+  letter-spacing: 1px;
+}
+.modal-btn.gold {
+  background: linear-gradient(180deg, #f5d67b, #c9a227);
+  color: #1a0d00;
+}
+.modal-btn.blue {
+  background: linear-gradient(180deg, #81d4fa, #0288d1);
+  color: #fff;
+  border: 1px solid #4fc3f7;
+  box-shadow: 0 0 15px rgba(2,136,209,0.5);
+}
+.modal-btn.blue:hover {
+  background: linear-gradient(180deg, #b3e5fc, #4fc3f7);
+}
+
+/* Paytable grid */
+.pt-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 10px;
+  text-align: left;
+}
+.pt-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(0,0,0,0.45);
+  padding: 5px 8px;
+  border-radius: 3px;
+  border: 1px solid rgba(201,162,39,0.2);
+}
+.pt-row img  { width: 36px; height: 36px; object-fit: contain; flex-shrink: 0; }
+.pt-name     { font-size: 10px; color: #c9a227; }
+.pt-mult     { font-size: 12px; font-weight: 700; color: #f5d67b; }
+
+/* ════════════════════════════════
+   BIG WIN overlay (inside reel box)
+   ════════════════════════════════ */
+.bigwin-overlay {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0,0,0,0.75);
+  z-index: 50;
+}
+.bigwin-overlay.open { display: flex; animation: fadeIn 0.3s ease-out; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+.bigwin-title {
+  font-family: 'Cinzel Decorative', serif;
+  font-size: 42px;
+  font-weight: 900;
+  background: linear-gradient(180deg, #fff, #f5d67b, #c9a227);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  filter: drop-shadow(0 0 20px rgba(255,215,0,0.8));
+  animation: titlePop 0.5s ease-out;
+}
+@keyframes titlePop { from { transform: scale(0.3); } to { transform: scale(1); } }
+
+.bigwin-amount {
+  font-family: 'Cinzel Decorative', serif;
+  font-size: 30px;
+  color: #ff4466;
+  text-shadow: 0 0 30px rgba(255,68,102,0.9);
+  margin-top: 8px;
+}
+
+/* ════════════════════════════════
+   MOBILE  (≤ 600px)
+   ════════════════════════════════ */
+@media (max-width: 600px) {
+
+  body { overflow: auto; align-items: flex-start; }
+
+  .game-wrapper {
+    width: 100vw;
+    height: auto;
+    min-height: 100dvh;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .bg { background-position: center top; }
+
+  .content {
+    padding-bottom: 20px;
+    padding-top: 10px;
+    justify-content: flex-end;
+    min-height: 100dvh;
+  }
+
+  /* Stack everything in one narrower column */
+  .center-col { width: 100%; max-width: 380px; padding: 0 8px; gap: 6px; }
+
+  /* Reels: 3 equal columns filling width */
+  .reels      { gap: 3px; width: 100%; }
+  .reel       { flex: 1; height: 270px; }
+  .symbol     { height: 90px; }
+  .reel-overlay { height: 90px; }
+
+  /* Slightly smaller scatter badge */
+  .symbol.is-scatter::after { font-size: 6px; padding: 1px 4px; }
+
+  /* Controls row wraps on very narrow screens */
+  .controls   { flex-wrap: wrap; }
+  .info-panel { gap: 3px; }
+  .info-value { font-size: 12px; }
+
+  /* Bigger tap targets for spin and buttons */
+  .btn-spin   { font-size: 15px; padding: 13px 22px; min-width: 90px; }
+  .btn-small  { padding: 7px 10px; font-size: 9px; min-width: 58px; }
+
+  /* Right panel moves to a bottom strip */
+  .right-panel {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    width: 100%;
+    max-width: 380px;
+    bottom: auto; right: auto;
+    margin-top: 6px;
+    padding: 0 8px;
+    gap: 4px;
+  }
+  .right-info-box  { flex: 1; min-width: 80px; }
+  .freespins-badge { flex: 1; min-width: 100px; }
+  .paytable-btn    { flex: 1; min-width: 80px; }
+
+  /* Modals */
+  .modal { padding: 20px 16px; }
+  .modal h2 { font-size: 16px; }
+  .bigwin-title { font-size: 28px; }
+
+  /* Scatter indicators smaller */
+  .scatter-indicator { font-size: 8px; }
+
+  /* Win text fits narrow screen */
+  .win-text   { font-size: 14px; }
+  .lines-won  { font-size: 8.5px; }
+}
+
+/* ════════════════════════════════
+   TABLET  (601px – 900px)
+   ════════════════════════════════ */
+@media (min-width: 601px) and (max-width: 900px) {
+  .game-wrapper {
+    width: 100vw;
+    height: auto;
+    min-height: 100dvh;
+    border-radius: 0;
+  }
+  .content { justify-content: flex-end; padding-bottom: 20px; min-height: 100dvh; }
+  .center-col { width: 480px; }
+  .reels  { gap: 4px; }
+  .reel   { width: 148px; height: 315px; }
+  .symbol { height: 105px; }
+  .reel-overlay { height: 105px; }
+  .right-panel {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    width: 480px;
+    bottom: auto; right: auto;
+    margin-top: 6px;
+    gap: 5px;
+  }
+  .right-info-box { flex: 1; }
+  .paytable-btn   { flex: 1; }
+}

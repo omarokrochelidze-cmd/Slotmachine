@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <!--
+    Viewport meta is critical for mobile:
+    width=device-width  → don't zoom out on small screens
+    user-scalable=no    → prevent pinch-zoom mid-game
+  -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0a0500">
+  <title>Top&amp;Tanj Slot</title>
+
+  <!-- Main stylesheet (includes desktop + tablet + mobile breakpoints) -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ════════════════════════════════════════
+     GAME WRAPPER
+     The outer golden-bordered frame.
+     Background image is set by images.js via JS
+     (too large for an inline style attribute).
+  ════════════════════════════════════════ -->
+<div class="game-wrapper">
+
+  <!-- Background image layer -->
+  <div class="bg" id="bgDiv"></div>
+
+  <!-- ── Main content layer ── -->
+  <div class="content">
+    <div class="center-col">
+
+      <!-- ══════════════════════
+           REEL CONTAINER
+           Three vertical reel columns inside a gold border.
+        ══════════════════════ -->
+      <div class="reel-container">
+
+        <!-- Full-overlay flash on any win -->
+        <div class="win-flash" id="winFlash"></div>
+
+        <div class="reels">
+
+          <!-- Reel 0 — Beer (scatter) can appear here -->
+          <div class="reel" id="reel0">
+            <div class="scatter-indicator" id="si0">🍺 SCATTER!</div>
+            <div class="reel-strip" id="strip0"></div>
+          </div>
+
+          <!-- Reel 1 — Coffee (scatter) can appear here -->
+          <div class="reel" id="reel1">
+            <div class="scatter-indicator" id="si1">☕ SCATTER!</div>
+            <div class="reel-strip" id="strip1"></div>
+          </div>
+
+          <!-- Reel 2 — BeerCoffee (scatter) can appear here -->
+          <div class="reel" id="reel2">
+            <div class="scatter-indicator" id="si2">🍻 SCATTER!</div>
+            <div class="reel-strip" id="strip2"></div>
+          </div>
+
+        </div><!-- /.reels -->
+
+        <!-- Gold lines marking the visible 3-row window -->
+        <div class="reel-overlay"></div>
+
+        <!-- Big Win / Mega Win overlay (shown inside the reel box) -->
+        <div class="bigwin-overlay" id="bigwinOverlay">
+          <div class="bigwin-title" id="bigwinTitle">BIG WIN!</div>
+          <div class="bigwin-amount" id="bigwinAmount"></div>
+        </div>
+
+      </div><!-- /.reel-container -->
+
+      <!-- Winning lines description (e.g. "Tope: 4 lines × 40x") -->
+      <div class="lines-won" id="linesWon"></div>
+
+      <!-- Win text + scatter bonus text -->
+      <div class="win-display">
+        <div class="win-text"   id="winText"></div>
+        <div class="bonus-text" id="bonusText"></div>
+      </div>
+
+      <!-- ══════════════════════
+           INFO BOXES  (Bet / Win / Balance)
+        ══════════════════════ -->
+      <div class="controls">
+        <div class="info-panel">
+          <div class="info-box">
+            <div class="info-label">Bet / Line</div>
+            <div class="info-value" id="betDisplay">0.15</div>
+          </div>
+          <div class="info-box">
+            <div class="info-label">Win</div>
+            <div class="info-value" id="winDisplay">0.00</div>
+          </div>
+          <div class="info-box">
+            <div class="info-label">Balance</div>
+            <div class="info-value" id="balanceDisplay">1000.00</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══════════════════════
+           CONTROL BUTTONS
+           BET- | BET+ | [SPIN] | MAX BET | [AUTO ▾]
+           Space bar also triggers SPIN (see slot.js).
+        ══════════════════════ -->
+      <div class="controls" style="justify-content:center; gap:7px;">
+        <button class="btn btn-gold btn-small" id="betMinus">BET -</button>
+        <button class="btn btn-gold btn-small" id="betPlus">BET +</button>
+        <button class="btn btn-spin"           id="spinBtn">SPIN</button>
+        <button class="btn btn-gold btn-small" id="maxBetBtn">MAX BET</button>
+
+        <!-- AUTO button + dropdown (options built in slot.js) -->
+        <div style="position:relative; display:inline-block;">
+          <button class="btn btn-danger btn-small" id="autoBtn">AUTO</button>
+          <div id="autoDropdown" style="
+              display:none; position:absolute; bottom:115%; left:50%;
+              transform:translateX(-50%);
+              flex-direction:column; gap:5px; padding:8px;
+              background:linear-gradient(135deg,#1a0d00,#2d1800);
+              border:2px solid #c9a227; border-radius:6px;
+              box-shadow:0 0 25px rgba(201,162,39,0.5); z-index:50; min-width:105px;">
+            <button class="auto-opt" data-val="10">10 Spins</button>
+            <button class="auto-opt" data-val="20">20 Spins</button>
+            <button class="auto-opt" data-val="50">50 Spins</button>
+            <button class="auto-opt" data-val="100">100 Spins</button>
+            <button class="auto-opt" data-val="999999">
+              <span style="font-size:16px; line-height:1;">&#8734;</span>
+            </button>
+          </div>
+        </div>
+
+      </div><!-- /.controls (buttons) -->
+
+    </div><!-- /.center-col -->
+  </div><!-- /.content -->
+
+  <!-- ══════════════════════════════
+       RIGHT SIDE PANEL
+       Floats over the background on the right side.
+       Pointer-events:auto is set in style.css (.right-panel z-index:10).
+    ══════════════════════════════ -->
+  <div class="right-panel">
+    <div class="right-info-box">
+      <div class="info-label">Total Bet</div>
+      <div class="info-value" id="totalBetDisplay">0.15</div>
+    </div>
+    <div class="right-info-box">
+      <div class="info-label">Balance</div>
+      <div class="info-value" id="balanceDisplay2">1000.00</div>
+    </div>
+    <!-- Shown only during a bonus round -->
+    <div class="freespins-badge" id="freeSpinsBadge">
+      FREE SPINS<br><span id="freeSpinsCount">0</span> LEFT
+    </div>
+    <button class="paytable-btn" id="paytableBtn">&#9654; PAYTABLE</button>
+    <button class="paytable-btn" id="muteBtn">&#128266; SOUND ON</button>
+  </div>
+
+</div><!-- /.game-wrapper -->
+
+
+<!-- ════════════════════════════════════════
+     MODALS
+  ════════════════════════════════════════ -->
+
+<!-- Bonus intro — shown when scatter triggers; blocks until player clicks START -->
+<div class="modal-overlay" id="bonusIntroModal">
+  <div class="modal">
+    <h2>🎰 FREE SPINS BONUS!</h2>
+    <p>Congratulations! You triggered the <span class="hl">Free Spins Bonus!</span></p>
+    <p>You have won <span class="hl">10 Free Spins</span>.<br>
+       Every single spin is a <span class="hl">Guaranteed Win!</span></p>
+    <button class="modal-btn blue" id="bonusStartBtn">&#9654; START FREE SPINS</button>
+  </div>
+</div>
+
+<!-- Bonus summary — shown after all 10 free spins complete -->
+<div class="modal-overlay" id="bonusSummaryModal">
+  <div class="modal">
+    <h2>🏆 BONUS COMPLETE!</h2>
+    <p>Your 10 Free Spins are finished!</p>
+    <p>Total winnings from Free Spins:<br>
+       <span class="hl" id="bonusTotalDisplay">₾0.00</span></p>
+    <button class="modal-btn gold" id="bonusSummaryClose">COLLECT &amp; CONTINUE</button>
+  </div>
+</div>
+
+<!-- Paytable — symbol reference with multipliers -->
+<div class="modal-overlay" id="paytableModal">
+  <div class="modal">
+    <h2>&#128142; Paytable — 27 Ways</h2>
+    <div class="pt-grid" id="ptGrid"></div>
+    <div style="color:#ff4466; font-size:10px; font-weight:700; margin-bottom:12px;">
+      ✦ SCATTER ✦ &nbsp; Beer (R1) + Coffee (R2) + BeerCoffee (R3) = 10 FREE SPINS + 5× BET!
+    </div>
+    <button class="modal-btn gold" id="ptClose">CLOSE</button>
+  </div>
+</div>
+
+
+<!-- ════════════════════════════════════════
+     SCRIPTS — order matters:
+       1. images.js  — defines IMG{} and sets background
+       2. slot.js    — game engine (uses IMG)
+       3. sounds.js  — sound engine + patches (uses slot functions)
+  ════════════════════════════════════════ -->
+<script src="images.js"></script>
+<script src="slot.js"></script>
+<script src="sounds.js"></script>
+
+</body>
+</html>
