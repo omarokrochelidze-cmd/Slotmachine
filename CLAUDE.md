@@ -4,13 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-A self-contained 27-ways slot machine game in vanilla JS. Everything lives in `Top&Tanj Slot/`. There is no build step, no package manager, no test suite, and no dependencies — the game is five files that run directly from the filesystem.
+A self-contained 27-ways slot machine game in vanilla JS. The five game files live at the repository root (so GitHub Pages can serve `index.html` directly). There is no build step, no package manager, no test suite, and no dependencies — the game runs directly from the filesystem.
 
 Currency is Georgian lari (₾). Symbol names are Georgian transliterations (Tope, Tanjula, Mariamo, Feiqo, Limuzini, Sabagiro, Taiguli).
 
 ## Running
 
-Open `Top&Tanj Slot/index.html` in a browser. Images are inlined as base64 data URIs specifically so `file://` works without a server.
+Open `index.html` in a browser. Images are inlined as base64 data URIs specifically so `file://` works without a server. The published site is served by GitHub Pages from the repository root.
 
 Audio is Web Audio API synthesis, so `AudioContext` is created lazily on the first user gesture (`getCtx()` in `sounds.js`). Sound will be silent until the first click — that is browser autoplay policy, not a bug.
 
