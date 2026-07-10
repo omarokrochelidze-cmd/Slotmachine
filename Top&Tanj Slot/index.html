@@ -107,14 +107,15 @@
            BET- | BET+ | [SPIN] | MAX BET | [AUTO ▾]
            Space bar also triggers SPIN (see slot.js).
         ══════════════════════ -->
-      <div class="controls" style="justify-content:center; gap:7px;">
+      <div class="controls btn-row" style="justify-content:center; gap:7px;">
         <button class="btn btn-gold btn-small" id="betMinus">BET -</button>
         <button class="btn btn-gold btn-small" id="betPlus">BET +</button>
         <button class="btn btn-spin"           id="spinBtn">SPIN</button>
         <button class="btn btn-gold btn-small" id="maxBetBtn">MAX BET</button>
 
-        <!-- AUTO button + dropdown (options built in slot.js) -->
-        <div style="position:relative; display:inline-block;">
+        <!-- AUTO button + dropdown (options built in slot.js).
+             On mobile, flex `order` moves this before MAX BET. -->
+        <div class="auto-wrap" style="position:relative; display:inline-block;">
           <button class="btn btn-danger btn-small" id="autoBtn">AUTO</button>
           <div id="autoDropdown" style="
               display:none; position:absolute; bottom:115%; left:50%;

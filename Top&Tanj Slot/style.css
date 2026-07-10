@@ -39,6 +39,8 @@ body {
 .bg {
   position: absolute;
   inset: 0;
+  background-color: #0a0500;
+  background-repeat: no-repeat;
   background-size: cover;
   background-position: center;
 }
@@ -124,14 +126,22 @@ body {
 }
 .symbol img { width: 100%; height: 100%; object-fit: contain; }
 
-/* Scatter symbols glow and badge */
+/* Scatter symbols glow and badge.
+   The pulse animates the OPACITY of a gradient halo (compositor-only work)
+   instead of animating `filter`, which repaints the cell every frame and
+   visibly janks phones while the reels are moving. */
 .symbol.is-scatter img {
-  animation: scGlow 1s ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 8px rgba(255,60,105,0.85));
 }
-@keyframes scGlow {
-  from { filter: drop-shadow(0 0 6px rgba(255,50,100,0.7)); }
-  to   { filter: drop-shadow(0 0 14px rgba(255,80,120,1)) drop-shadow(0 0 26px rgba(255,50,100,0.8)); }
+.symbol.is-scatter::before {
+  content: '';
+  position: absolute;
+  inset: 4%;
+  background: radial-gradient(ellipse at center, rgba(255,70,115,0.5), transparent 72%);
+  animation: scHalo 1s ease-in-out infinite alternate;
+  pointer-events: none;
 }
+@keyframes scHalo { from { opacity: 0.25; } to { opacity: 1; } }
 .symbol.is-scatter::after {
   content: '✦ SCATTER ✦';
   position: absolute;
@@ -148,14 +158,19 @@ body {
   white-space: nowrap;
 }
 
-/* Winning symbols flash gold */
+/* Winning symbols flash gold — same opacity-halo technique as scatters */
 .symbol.winning-sym img {
-  animation: winSymPulse 0.5s ease-in-out infinite alternate;
+  filter: brightness(1.22) drop-shadow(0 0 8px rgba(255,215,0,0.85));
 }
-@keyframes winSymPulse {
-  from { filter: brightness(1); }
-  to   { filter: brightness(1.45) drop-shadow(0 0 10px rgba(255,215,0,0.9)); }
+.symbol.winning-sym::before {
+  content: '';
+  position: absolute;
+  inset: 4%;
+  background: radial-gradient(ellipse at center, rgba(255,215,0,0.42), transparent 72%);
+  animation: winHalo 0.5s ease-in-out infinite alternate;
+  pointer-events: none;
 }
+@keyframes winHalo { from { opacity: 0.15; } to { opacity: 1; } }
 
 /* Horizontal center-row highlight lines */
 .reel-overlay {
@@ -305,6 +320,9 @@ body {
 }
 .btn:active  { transform: scale(0.95); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+/* Faster, zoom-free taps on touch screens */
+.btn, .auto-opt, .paytable-btn, .modal-btn { touch-action: manipulation; }
 
 /* Gold gradient (BET-, BET+, MAX BET) */
 .btn-gold {
@@ -565,28 +583,69 @@ body {
 
   .game-wrapper {
     width: 100vw;
+    min-width: 0;   /* body is a flex row — never let content overflow widen the frame */
     height: auto;
-    min-height: 100dvh;
+    min-height: 100vh; min-height: 100dvh;
     border-radius: 0;
     box-shadow: none;
   }
 
-  .bg { background-position: center top; }
+  /* ── Background composition for portrait phones ──
+     The art is 1536×1024 with Tope and Tanjula flanking the elevator.
+     `cover` on a tall screen crops both characters away, so instead:
+     top band shows (almost) the full scene fitted to the width — both
+     characters visible like on desktop — and a darkened zoomed slice of
+     the carpet/doors fills the area behind the controls. */
+  .bg {
+    background-size: 106% auto;   /* 106% ≈ full scene minus the outer frame */
+    background-position: center top;
+  }
+  /* Fade the bottom edge of the scene band into the page background.
+     Band height = 106vw × (1024/1536) ≈ 70.67vw. */
+  .bg::before {
+    content: '';
+    position: absolute;
+    left: 0; right: 0;
+    top: calc(70.67vw - 70px);
+    height: 71px;
+    background: linear-gradient(to bottom, rgba(10,5,0,0), #0a0500);
+  }
+  /* Dim zoomed hall (golden doors + carpet) filling everything below the
+     scene band — the reels and controls sit on it, so there is no dead
+     black strip between the scene and the game. */
+  .bg::after {
+    content: '';
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    top: calc(70.67vw - 70px);           /* starts where the scene band fades out */
+    background-image: inherit;
+    background-repeat: no-repeat;
+    background-size: 240% auto;          /* zoom into the doors/carpet, skip the characters */
+    background-position: center bottom;
+    box-shadow: inset 0 0 0 999px rgba(10,5,0,0.62); /* keep reels/controls readable */
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 130px);
+            mask-image: linear-gradient(to bottom, transparent, #000 130px);
+  }
 
   .content {
     padding-bottom: 20px;
     padding-top: 10px;
     justify-content: flex-end;
-    min-height: 100dvh;
+    min-height: 100vh; min-height: 100dvh;
   }
 
   /* Stack everything in one narrower column */
   .center-col { width: 100%; max-width: 380px; padding: 0 8px; gap: 6px; }
 
-  /* Reels: 3 equal columns filling width */
+  /* Reels: 3 equal columns filling width.
+     .center-col has align-items:center, so without an explicit width the
+     reel container sizes to fit-content (3 × the desktop 138px reels) and
+     overflows narrow screens. width:100% + flex-basis:0 + fluid symbols
+     make the columns share whatever width the phone actually has. */
+  .reel-container { width: 100%; }
   .reels      { gap: 3px; width: 100%; }
-  .reel       { flex: 1; height: 270px; }
-  .symbol     { height: 90px; }
+  .reel       { flex: 1 1 0; width: auto; min-width: 0; height: 270px; }
+  .symbol     { width: 100%; height: 90px; }
   .reel-overlay { height: 90px; }
 
   /* Slightly smaller scatter badge */
@@ -597,9 +656,29 @@ body {
   .info-panel { gap: 3px; }
   .info-value { font-size: 12px; }
 
-  /* Bigger tap targets for spin and buttons */
-  .btn-spin   { font-size: 15px; padding: 13px 22px; min-width: 90px; }
-  .btn-small  { padding: 7px 10px; font-size: 9px; min-width: 58px; }
+  /* ── Button row: one stable line that never re-wraps.
+     SPIN gets a fixed width so the SPIN ⇄ ⏹ STOP swap can't shift the
+     layout mid-spin, and flex `order` puts AUTO left of MAX BET. ── */
+  .btn-row { flex-wrap: nowrap; gap: 4px !important; }
+  .btn-row .btn-small {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 9px 2px;
+    font-size: 8.5px;
+    white-space: nowrap;
+  }
+  .btn-row .auto-wrap { flex: 1 1 0; min-width: 0; order: 1; }
+  .btn-row .auto-wrap .btn-small { width: 100%; }
+  .btn-row #maxBetBtn { order: 2; }
+  .btn-row .btn-spin {
+    flex: 0 0 auto;
+    width: 102px;
+    padding: 13px 4px;
+    font-size: 15px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 
   /* Right panel moves to a bottom strip */
   .right-panel {
@@ -631,20 +710,20 @@ body {
 }
 
 /* ════════════════════════════════
-   TABLET  (601px – 900px)
+   TABLET  (601px – 900px portrait/desktop-ish)
    ════════════════════════════════ */
 @media (min-width: 601px) and (max-width: 900px) {
   .game-wrapper {
     width: 100vw;
     height: auto;
-    min-height: 100dvh;
+    min-height: 100vh; min-height: 100dvh;
     border-radius: 0;
   }
-  .content { justify-content: flex-end; padding-bottom: 20px; min-height: 100dvh; }
+  .content { justify-content: flex-end; padding-bottom: 20px; min-height: 100vh; min-height: 100dvh; }
   .center-col { width: 480px; }
   .reels  { gap: 4px; }
   .reel   { width: 148px; height: 315px; }
-  .symbol { height: 105px; }
+  .symbol { width: 100%; height: 105px; }
   .reel-overlay { height: 105px; }
   .right-panel {
     position: static;
@@ -657,4 +736,108 @@ body {
   }
   .right-info-box { flex: 1; }
   .paytable-btn   { flex: 1; }
+}
+
+/* ════════════════════════════════
+   LANDSCAPE PHONES  (short screens)
+   Any landscape viewport ≤520px tall — phones held sideways fall in the
+   601–900 tablet range or even >900 (desktop rules), where the fixed
+   1100×700 frame gets cut off. Placed last so it overrides both.
+   ════════════════════════════════ */
+@media (orientation: landscape) and (max-height: 520px) {
+
+  body { overflow: auto; align-items: flex-start; }
+
+  .game-wrapper {
+    width: 100vw;
+    min-width: 0;
+    height: auto;
+    min-height: 100vh; min-height: 100dvh;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  /* The 1536×1024 art is landscape like the screen — plain cover shows
+     both characters. Anchor to the top so the Top&Tanj sign is never
+     cropped by the viewport; only the carpet at the bottom gets cut. */
+  .bg { background-size: cover; background-position: center top; }
+  .bg::before, .bg::after { display: none; }
+
+  /* Bottom-anchor the game so all remaining space goes above the reels,
+     keeping the sign clear of the reel frame. */
+  .content {
+    justify-content: flex-end;
+    min-height: 100vh; min-height: 100dvh;
+    padding: 8px 0;
+  }
+
+  /* Narrow center column so the characters stay visible at the sides */
+  .center-col { width: 400px; max-width: 62vw; gap: 4px; padding: 0; }
+
+  /* Compact reels: 3 rows of 64px leave room for the sign above on
+     ~400px-tall screens while the controls still fit below */
+  .reel-container { width: 100%; }
+  .reels  { gap: 3px; width: 100%; }
+  .reel   { flex: 1 1 0; width: auto; min-width: 0; height: 192px; }
+  .symbol { width: 100%; height: 64px; }
+  .reel-overlay { height: 64px; }
+  .symbol.is-scatter::after { font-size: 5px; padding: 1px 3px; bottom: 2px; }
+  .scatter-indicator { font-size: 7px; }
+
+  .win-display { min-height: 16px; }
+  .win-text    { font-size: 12px; }
+  .lines-won   { font-size: 8px; min-height: 9px; }
+
+  .info-box   { padding: 2px 4px; }
+  .info-label { font-size: 6.5px; }
+  .info-value { font-size: 11px; }
+
+  /* One stable button row, AUTO left of MAX BET (same as portrait) */
+  .btn-row { flex-wrap: nowrap; gap: 4px !important; }
+  .btn-row .btn-small {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 6px 2px;
+    font-size: 8px;
+    white-space: nowrap;
+  }
+  .btn-row .auto-wrap { flex: 1 1 0; min-width: 0; order: 1; }
+  .btn-row .auto-wrap .btn-small { width: 100%; }
+  .btn-row #maxBetBtn { order: 2; }
+  .btn-row .btn-spin {
+    flex: 0 0 auto;
+    width: 88px;
+    padding: 9px 4px;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Right panel floats compactly in the bottom-right corner */
+  .right-panel {
+    position: absolute;
+    right: 8px; bottom: 8px; top: auto; left: auto;
+    width: 120px;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 4px;
+    margin: 0; padding: 0;
+  }
+  .right-info-box { padding: 3px 6px; }
+  .right-info-box .info-label { font-size: 6.5px; }
+  .right-info-box .info-value { font-size: 11px; }
+  .freespins-badge { font-size: 9px; padding: 3px 6px; }
+  .paytable-btn { font-size: 8px; padding: 4px 6px; }
+
+  /* Modals + big win sized for a short screen */
+  .modal { padding: 14px 18px; max-height: 92vh; max-height: 92dvh; overflow-y: auto; }
+  .modal h2 { font-size: 15px; margin-bottom: 8px; }
+  .modal p  { font-size: 11px; margin-bottom: 8px; line-height: 1.4; }
+  .modal .hl { font-size: 12px; }
+  .modal-btn { padding: 7px 18px; font-size: 11px; }
+  .pt-grid { grid-template-columns: 1fr 1fr 1fr; gap: 4px; }
+  .pt-row img { width: 26px; height: 26px; }
+  .bigwin-title  { font-size: 24px; }
+  .bigwin-amount { font-size: 18px; }
 }

@@ -1,7 +1,7 @@
 /* ============================================================
    Top&Tanj Slot — Game Logic
    27-Ways slot engine.
-   Depends on: images.js (IMG, BG) being loaded first.
+   Depends on: images.js (IMG) being loaded first.
    ============================================================ */
 
 /* ════════════════════════════════
@@ -30,7 +30,10 @@ const isScatterSym = s => s.reel !== null;
 /* ── Bet levels ── */
 const BETS = [0.15, 0.30, 0.60, 1.00, 2.00, 5.00];
 
-/* ── Symbol height in pixels (must match CSS .symbol height) ── */
+/* ── Symbol height fallback in pixels. The real height comes from CSS
+      (.symbol is 120px on desktop, 105px on tablet, 90px on mobile) and is
+      measured from the rendered strip wherever it matters, so the JS follows
+      whichever media-query breakpoint is active. ── */
 const SYM_H = 120;
 
 /* ════════════════════════════════
@@ -49,6 +52,11 @@ let autoTimer   = null;     // setTimeout handle for next auto-spin
 let countTimer   = null;    // setInterval for win count-up animation
 let countingUp   = false;
 let pendingWin   = 0;       // win amount currently being counted up
+
+let bigwinTimer   = null;   // timeout that hides the big-win overlay
+let winFlashTimer = null;   // timeout that hides the win flash
+let msgTimer      = null;   // timeout that hides a showMsg() notice
+let hasResult     = false;  // strips are snapped to a result (vs initial random fill)
 
 // Per-reel state for the current spin
 let stopFns  = [null, null, null]; // functions to stop each reel's visual loop
@@ -78,6 +86,12 @@ const POOLS = [0, 1, 2].map(buildPool);
 /* DOM references to the three reel strips */
 const strips = [0, 1, 2].map(i => document.getElementById('strip' + i));
 
+/** Rendered height of one symbol row — follows the active CSS breakpoint */
+function symH() {
+  const el = strips[0].firstElementChild;
+  return (el && el.offsetHeight) || SYM_H;
+}
+
 /* ════════════════════════════════
    SYMBOL DOM HELPERS
    ════════════════════════════════ */
@@ -90,6 +104,7 @@ function mkSym(sym) {
   const img      = document.createElement('img');
   img.src        = sym.img;
   img.alt        = sym.name;
+  img.decoding   = 'async'; // keep image decode off the main thread during spins
   div.appendChild(img);
   return div;
 }
@@ -151,24 +166,28 @@ function startVisualSpin(idx) {
   const s    = strips[idx];
   const pool = POOLS[idx];
 
-  // Fill strip with random symbols to scroll through
+  // Build one block of random symbols, then append the same block again.
+  // Jumping back by exactly one block height shows identical pixels, so the
+  // scroll loops forever without the visible cut a mid-spin rebuild caused.
+  const BLOCK = 15;
+  const block = [];
+  for (let i = 0; i < BLOCK; i++) block.push(pool[Math.floor(Math.random() * pool.length)]);
   s.innerHTML = '';
-  for (let i = 0; i < 30; i++) s.appendChild(mkSym(pool[Math.floor(Math.random() * pool.length)]));
+  block.concat(block).forEach(sym => s.appendChild(mkSym(sym)));
   s.style.transition = 'none';
   s.style.transform  = 'translateY(0)';
+
+  const h      = symH(); // measured after the fill so the rows have rendered
+  const blockH = BLOCK * h;
+  const speed  = Math.max(8, Math.round(14 * h / 120)); // px per frame, scaled to row height
 
   let alive  = true;
   let offset = 0;
 
   (function tick() {
     if (!alive) return;
-    offset -= 14; // scroll speed in px per frame
-    // When we've scrolled past more than half the strip, rebuild it to loop
-    if (Math.abs(offset) > s.children.length * SYM_H * 0.55) {
-      s.innerHTML = '';
-      for (let i = 0; i < 30; i++) s.appendChild(mkSym(pool[Math.floor(Math.random() * pool.length)]));
-      offset = 0;
-    }
+    offset -= speed;
+    if (offset <= -blockH) offset += blockH; // seamless wrap
     s.style.transform = `translateY(${offset}px)`;
     requestAnimationFrame(tick);
   })();
@@ -196,11 +215,13 @@ function snapToResult(idx, resSyms) {
     for (let i = 0; i < 6; i++) s.appendChild(mkSym(pool[Math.floor(Math.random() * pool.length)]));
     resSyms.forEach(sym => s.appendChild(mkSym(sym)));
     for (let i = 0; i < 3; i++) s.appendChild(mkSym(pool[Math.floor(Math.random() * pool.length)]));
-    const finalY = -(6 * SYM_H);
+    const h      = symH(); // measured now — the CSS breakpoint may differ from SYM_H
+    const finalY = -(6 * h);
+    hasResult    = true;
     // Force reflow, jump to slightly above final, then animate down
     s.getBoundingClientRect();
     requestAnimationFrame(() => {
-      s.style.transform = `translateY(${-(2 * SYM_H)}px)`;
+      s.style.transform = `translateY(${-(2 * h)}px)`;
       s.getBoundingClientRect();
       requestAnimationFrame(() => {
         s.style.transition = 'transform 280ms cubic-bezier(0.25,1,0.4,1)';
@@ -223,7 +244,8 @@ function instantSnap(idx, resSyms) {
   for (let i = 0; i < 6; i++) s.appendChild(mkSym(pool[Math.floor(Math.random() * pool.length)]));
   resSyms.forEach(sym => s.appendChild(mkSym(sym)));
   for (let i = 0; i < 3; i++) s.appendChild(mkSym(pool[Math.floor(Math.random() * pool.length)]));
-  s.style.transform = `translateY(${-(6 * SYM_H)}px)`;
+  hasResult = true;
+  s.style.transform = `translateY(${-(6 * symH())}px)`;
 }
 
 /* ════════════════════════════════
@@ -281,6 +303,7 @@ function startCountUp(win, bet) {
   pendingWin  = win;
   countingUp  = true;
   const wd    = document.getElementById('winDisplay');
+  clearTimeout(msgTimer); // a pending showMsg() hide-timer must not clip the win text
   document.getElementById('winText').textContent = 'WIN ₾' + win.toFixed(2);
   document.getElementById('winText').classList.add('visible');
   wd.classList.add('counting');
@@ -292,7 +315,7 @@ function startCountUp(win, bet) {
   countTimer = setInterval(() => {
     step++;
     // Ease-out curve so it slows down near the end
-    wd.textContent = +(win * (1 - Math.pow(1 - step / steps, 2))).toFixed(2);
+    wd.textContent = (win * (1 - Math.pow(1 - step / steps, 2))).toFixed(2);
     if (step >= steps) finishCountUp(win);
   }, dur / steps);
 
@@ -302,7 +325,9 @@ function startCountUp(win, bet) {
     document.getElementById('bigwinTitle').textContent  = mult >= 39 ? '🏆 MEGA WIN!' : '💎 BIG WIN!';
     document.getElementById('bigwinAmount').textContent = '₾' + win.toFixed(2);
     document.getElementById('bigwinOverlay').classList.add('open');
-    setTimeout(() => document.getElementById('bigwinOverlay').classList.remove('open'), 3200);
+    // Clear the previous big win's hide-timer so it can't close this overlay early
+    clearTimeout(bigwinTimer);
+    bigwinTimer = setTimeout(() => document.getElementById('bigwinOverlay').classList.remove('open'), 3200);
   }
 }
 
@@ -328,7 +353,9 @@ function hideModal(id) { document.getElementById(id).classList.remove('open'); }
 /** Returns a Promise that resolves when the given button is clicked */
 function waitBtn(btnId) {
   return new Promise(resolve => {
-    document.getElementById(btnId).onclick = () => resolve();
+    // addEventListener (not onclick) — sounds.js wraps these buttons' onclick
+    // for the click sound, and assigning onclick here would destroy that wrapper.
+    document.getElementById(btnId).addEventListener('click', () => resolve(), { once: true });
   });
 }
 
@@ -350,6 +377,7 @@ async function doSpin() {
   // Balance check (not needed during bonus — free spins are free)
   if (!inBonus && freeSpins <= 0 && balance < bet) {
     showMsg('Balance is too low!');
+    stopAuto(); // otherwise a running auto-spin stalls with the button stuck on "STOP (n)"
     return;
   }
 
@@ -360,6 +388,7 @@ async function doSpin() {
   reelDone  = [false, false, false];
 
   // Reset UI state from previous spin
+  skipCountUp(); // a still-running count-up would keep writing the old win into the display
   document.getElementById('winDisplay').textContent = '0.00';
   document.getElementById('linesWon').textContent   = '';
   document.getElementById('winText').classList.remove('visible');
@@ -473,8 +502,9 @@ async function doSpin() {
       });
     });
 
+    clearTimeout(winFlashTimer); // the previous win's hide-timer must not cut this flash short
     document.getElementById('winFlash').classList.add('active');
-    setTimeout(() => document.getElementById('winFlash').classList.remove('active'), 1400);
+    winFlashTimer = setTimeout(() => document.getElementById('winFlash').classList.remove('active'), 1400);
     startCountUp(win, bet);
   } else {
     updateDisplays();
@@ -512,12 +542,18 @@ async function doSpin() {
     return;
   }
 
-  // Normal post-spin: re-enable controls
-  sb.textContent = 'SPIN';
-  sb.disabled    = false;
-  ['betMinus', 'betPlus', 'maxBetBtn'].forEach(id => document.getElementById(id).disabled = false);
-
   if (isScatterTrigger) {
+    // Enter the bonus state immediately: this blocks manual spins, auto-spins
+    // and bet changes during the gap before (and while) the intro modal shows.
+    // Otherwise a Space press or the AUTO dropdown could start a paid spin, and
+    // the bet could be raised between the trigger and the free spins.
+    inBonus = true;
+    stopAuto(); // a queued auto-run would otherwise stall stuck on "STOP (n)" after the bonus
+    sb.textContent = 'SPIN';
+    sb.disabled    = true; // re-enabled when the free spins actually start
+    document.getElementById('autoBtn').disabled = true;
+    // betMinus / betPlus / maxBetBtn stay disabled from the spin that just ended
+
     // Award 5× bet bonus + 10 free spins
     balance = +(balance + bet * 5).toFixed(2);
     updateDisplays();
@@ -528,15 +564,18 @@ async function doSpin() {
       showModal('bonusIntroModal');
       await waitBtn('bonusStartBtn');
       hideModal('bonusIntroModal');
-      inBonus = true;
       updateFreeSpins();
-      ['betMinus', 'betPlus', 'maxBetBtn', 'autoBtn'].forEach(id => document.getElementById(id).disabled = true);
       sb.disabled   = false;
       sb.textContent = `FREE SPIN — ${freeSpins} LEFT`;
       doSpin();
     }, win > 0 ? 1700 : 400);
     return;
   }
+
+  // Normal post-spin: re-enable controls
+  sb.textContent = 'SPIN';
+  sb.disabled    = false;
+  ['betMinus', 'betPlus', 'maxBetBtn'].forEach(id => document.getElementById(id).disabled = false);
 
   // Auto-spin continuation
   if (autoCount > 0) {
@@ -565,7 +604,8 @@ function showMsg(txt) {
   const el = document.getElementById('winText');
   el.textContent = txt;
   el.classList.add('visible');
-  setTimeout(() => el.classList.remove('visible'), 2000);
+  clearTimeout(msgTimer);
+  msgTimer = setTimeout(() => el.classList.remove('visible'), 2000);
 }
 
 /** Sync all displayed values to current game state */
@@ -618,7 +658,16 @@ document.getElementById('spinBtn').onclick = () => {
 document.addEventListener('keydown', e => {
   if (e.code !== 'Space') return;
   e.preventDefault(); // prevent page scroll
+  if (e.repeat) return; // a held-down key would rapid-fire spin/stop
+  if (document.querySelector('.modal-overlay.open')) return; // don't spin behind a modal
   document.getElementById('spinBtn').click();
+});
+
+// ── Keep snapped reels aligned when the CSS symbol height changes (resize / rotation) ──
+window.addEventListener('resize', () => {
+  if (spinning || !hasResult) return;
+  const y = -(6 * symH());
+  strips.forEach(s => { s.style.transition = 'none'; s.style.transform = `translateY(${y}px)`; });
 });
 
 // ── AUTO dropdown ──
@@ -653,6 +702,7 @@ _autoBtn.onclick = () => {
 // Dropdown option selected
 document.querySelectorAll('.auto-opt').forEach(opt => {
   opt.addEventListener('click', () => {
+    if (inBonus) { hideAutoDropdown(); return; } // dropdown can linger open into a bonus trigger
     const val = parseInt(opt.dataset.val);
     hideAutoDropdown();
     autoCount = val;
